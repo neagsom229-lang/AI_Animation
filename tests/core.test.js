@@ -135,7 +135,9 @@ test('validateStory requires a second modelled character for over-shoulder', () 
 
 test('every shipped story validates, including its shot vocabulary', () => {
   const storiesDir = path.resolve('src', 'stories');
-  const files = fs.readdirSync(storiesDir).filter((f) => f.endsWith('.json')).sort();
+  const files = fs.readdirSync(storiesDir)
+    .filter((f) => f.endsWith('.json') && !f.endsWith('.motion.json'))
+    .sort();
   assert.ok(files.length > 0, 'no story JSON files found in src/stories');
   for (const f of files) {
     const story = JSON.parse(fs.readFileSync(path.join(storiesDir, f), 'utf8'));
