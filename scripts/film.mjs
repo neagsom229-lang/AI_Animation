@@ -33,7 +33,7 @@ const COMMANDS = ['setup', 'status', 'next', 'doctor', 'estimate', 'ingest', 'im
 
 /** Parse CLI args. Throws on unknown command/flag with exact usage. */
 export function parseArgs(argv) {
-  const a = { command: null, story: null, only: null, force: false, draft: false, strict: false, verbose: false, allowMissing: false, allowFallback: false, depthMode: null, profile: null };
+  const a = { command: null, story: null, only: null, all: false, force: false, draft: false, strict: false, verbose: false, allowMissing: false, allowFallback: false, depthMode: null, profile: null };
   const rest = [...argv];
   if (rest.length && !rest[0].startsWith('-')) a.command = rest.shift();
   // `film review` owns its own flags (sheet / --scene / --license-url); pass the
@@ -75,6 +75,7 @@ export function parseArgs(argv) {
       if (!['draft', 'final'].includes(v)) throw new Error(`--profile must be draft or final (got "${v}")`);
       a.profile = v;
     }
+    else if (x === '--all') a.all = true;
     else if (x === '--force') a.force = true;
     else if (x === '--draft') a.draft = true;
     else if (x === '--strict') a.strict = true;

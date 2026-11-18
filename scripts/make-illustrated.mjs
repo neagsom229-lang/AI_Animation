@@ -149,6 +149,16 @@ export async function main(argv = process.argv.slice(2)) {
     }
     console.log(`[Assert] Source-resolution gate OK (>= ${minSrc}px or draft).`);
 
+    // Round 16 item 2: an upscaled source is accepted ONLY after the operator
+    // explicitly typed `film review --scene N --accept-upscale yes`.
+    if (!args.draft) {
+      const pending = (im.scenes || []).filter((e) => e.upscaled === true && e.upscaleAccepted !== true);
+      if (pending.length) {
+        const detail = pending.slice(0, 6).map((e) => `scene ${e.scene}`).join(', ');
+        throw new Error(`FINAL RENDER BLOCKED: ${pending.length} upscaled scene(s) not accepted: ${detail}.\nFIX: the operator must check out/review/upscale-compare.html and run: node scripts/film.mjs review --scene N --accept-upscale yes  (INVENTED DETAIL POSSIBLE).`);
+      }
+    }
+
     // Round 12 item 3 / Round 13 item 3: aspect gate — NOTE within 16:9 ±5%,
     // WARNING beyond that with the exact crop percentage (never a blocker).
     const offAspect = (im.scenes || []).filter((e) => e.sourceWidth !== undefined)

@@ -35,7 +35,7 @@ const NO = new Set(['no', 'n', 'false', '0']);
 export function parseArgs(argv) {
   const a = {
     mode: null, scene: null, matchesNarration: null, watermarkCheck: null,
-    reviewed: null, licenseUrl: null, out: 'out/review/review.html',
+    reviewed: null, acceptUpscale: null, licenseUrl: null, out: 'out/review/review.html',
     reviewer: null, story: null, verbose: false,
   };
   const rest = [...argv];
@@ -58,6 +58,10 @@ export function parseArgs(argv) {
       const v = String(rest[++i]).toLowerCase();
       if (!YES.has(v) && !NO.has(v)) throw new Error('--reviewed must be yes or no');
       a.reviewed = YES.has(v);
+    } else if (x === '--accept-upscale' && rest[i + 1]) {
+      const v = String(rest[++i]).toLowerCase();
+      if (!YES.has(v) && !NO.has(v)) throw new Error('--accept-upscale must be yes or no');
+      a.acceptUpscale = YES.has(v);
     } else if (x === '--license-url' && rest[i + 1]) {
       a.licenseUrl = rest[++i];
     } else if (x === '--out' && rest[i + 1]) {
@@ -77,7 +81,7 @@ export function parseArgs(argv) {
   node scripts/film-review.mjs --license-url <url>`);
     }
   }
-  if (!a.help && !a.mode && a.scene === null && !a.licenseUrl) {
+  if (!a.help && !a.mode && a.scene === null && !a.licenseUrl && a.acceptUpscale === null) {
     throw new Error('Nothing to do. Use "sheet", --scene N ..., or --license-url <url> (see --help).');
   }
   return a;
@@ -124,7 +128,12 @@ export function setLicenseUrl({ root = ROOT, url }) {
  * Logs who/when in the manifest entry.
  * @returns {{scene:number, changed:string[], by:string, at:string}}
  */
-export function reviewScene({ root = ROOT, scene, matchesNarration, watermarkCheck, reviewed, reviewer }) {
+export function reviewScene({ root = ROOT, scene, matchesNarration, watermarkCheck, reviewed, acceptUpscale, reviewer }) {
+  // An omitted flag is NOT a decision. Never treat undefined as "user answered".
+  if (matchesNarration === undefined) matchesNarration = null;
+  if (watermarkCheck === undefined) watermarkCheck = null;
+  if (reviewed === undefined) reviewed = null;
+  if (acceptUpscale === undefined) acceptUpscale = null;
   const n = Number(scene);
   if (!Number.isInteger(n) || n < 1) throw new Error('--scene needs a positive scene number');
   const cfg = loadConfig(root);
@@ -133,13 +142,14 @@ export function reviewScene({ root = ROOT, scene, matchesNarration, watermarkChe
   const man = readJson(manifestPath);
   const entry = (man.scenes || []).find((e) => Number(e.scene) === n);
   if (!entry) throw new Error(`Scene ${n} not found in ${path.relative(root, manifestPath)}`);
-  if (matchesNarration === null && watermarkCheck === null && reviewed === null) {
-    throw new Error('No flags given. Pass --matches-narration yes|no, --watermark clear|visible, --reviewed yes|no');
+  if (matchesNarration === null && watermarkCheck === null && reviewed === null && acceptUpscale === null) {
+    throw new Error('No flags given. Pass --matches-narration yes|no, --watermark clear|visible, --reviewed yes|no, or --accept-upscale yes|no');
   }
   const changed = [];
   if (matchesNarration !== null) { entry.matchesNarration = matchesNarration; changed.push('matchesNarration'); }
   if (watermarkCheck !== null) { entry.watermarkCheck = watermarkCheck; changed.push('watermarkCheck'); }
   if (reviewed !== null) { entry.reviewed = reviewed; changed.push('reviewed'); }
+  if (acceptUpscale !== null) { entry.upscaleAccepted = acceptUpscale; changed.push('upscaleAccepted'); }
   const by = reviewer || os.userInfo().username || 'unknown';
   const at = nowIso();
   entry.review = { ...(entry.review || {}), by, at, changed };
@@ -336,7 +346,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (a.scene !== null) {
     const r = reviewScene({
       root: ROOT, scene: a.scene, matchesNarration: a.matchesNarration,
-      watermarkCheck: a.watermarkCheck, reviewed: a.reviewed, reviewer: a.reviewer,
+      watermarkCheck: a.watermarkCheck, reviewed: a.reviewed, acceptUpscale: a.acceptUpscale, reviewer: a.reviewer,
     });
     console.log(`scene ${r.scene}: set ${r.changed.join(', ')} by ${r.by} at ${r.at}`);
     return 0;
