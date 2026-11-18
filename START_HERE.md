@@ -38,3 +38,6 @@ It never loops, never forces, and never edits `assets-src/inbox/`. For a faster
   It joins the manifest, parallax metrics and last render times in one table.
 - **A draft is never releasable.** The final profile keeps duplicates, small
   sources, unreviewed scenes and an empty licence URL as hard blocks.
+- **Motion is 2.5D parallax** for painted scenes (camera moves over a depth map),
+  not true 3D; painted people are not limb-animated. Only world3d scenes have
+  character limb animation.

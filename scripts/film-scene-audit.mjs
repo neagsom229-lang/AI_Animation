@@ -24,10 +24,15 @@ export function auditSceneTypes(story) {
   });
 }
 
-/** Read the last real draft report for measured ms/frame (never invent numbers). */
-export function lastDraftTimings(root = ROOT) {
+/** Read a named draft report, or the newest one, for measured ms/frame. */
+export function draftTimings(root = ROOT, wantedDir = null) {
   const base = path.resolve(root, 'out/drafts');
   if (!fs.existsSync(base)) return { dir: null, timing: [] };
+  if (wantedDir) {
+    const p = path.join(base, wantedDir, 'report.json');
+    if (!fs.existsSync(p)) return { dir: null, timing: [] };
+    try { return { dir: wantedDir, timing: JSON.parse(fs.readFileSync(p, 'utf8')).timing || [] }; } catch { return { dir: null, timing: [] }; }
+  }
   const dirs = fs.readdirSync(base, { withFileTypes: true })
     .filter((e) => e.isDirectory() && /^\d{4}-/.test(e.name))
     .map((e) => ({ name: e.name, mtime: fs.statSync(path.join(base, e.name)).mtimeMs }))
@@ -39,6 +44,8 @@ export function lastDraftTimings(root = ROOT) {
   }
   return { dir: null, timing: [] };
 }
+
+export const lastDraftTimings = (root = ROOT) => draftTimings(root);
 
 export function auditText({ root = ROOT } = {}) {
   const cfg = loadConfig(root);
@@ -52,6 +59,13 @@ export function auditText({ root = ROOT } = {}) {
   const ms = new Map(timing.map((t) => [t.scene, t.msPerFrame]));
   const scene13 = ms.get(13);
   const neighbours = [11, 12, 14].map((n) => `${n}=${ms.get(n) ?? 'n/a'}`).join(', ');
+  // The Round 15 finding came from a specific full draft; keep it as a baseline
+  // even after newer --fast or selected-scene reports become "latest".
+  const baseDraft = draftTimings(root, '2026-11-18T03-58-14-790Z');
+  const baseMs = new Map(baseDraft.timing.map((t) => [t.scene, t.msPerFrame]));
+  const baseline = baseDraft.dir
+    ? `Round 15 baseline (${baseDraft.dir}): scene 13 = ${baseMs.get(13) ?? 'n/a'} ms/frame; painted duplicates ${[11, 12, 14].map((n) => `${n}=${baseMs.get(n) ?? 'n/a'}`).join(', ')}.`
+    : 'Round 15 baseline report is no longer on disk (out/drafts are regenerable).';
 
   const lines = [
     'SCENE TYPE AUDIT — read-only (story was NOT modified)',
@@ -65,6 +79,7 @@ export function auditText({ root = ROOT } = {}) {
     '',
     `LATEST REAL DRAFT: ${dir || 'none'}`,
     `Scene 13 (Angkor Thom / Bayon) measured ${scene13 ?? 'n/a'} ms/frame while its painted duplicates ran ${neighbours}.`,
+    baseline,
     'FLAG FOR USER CONFIRMATION: scene 13 is marked world3d but behaves like a painted duplicate. To make it painted, apply this ONE line:',
     `  node -e \"const fs=require('fs');const p='src/stories/khmer-empire.json';const s=JSON.parse(fs.readFileSync(p));delete s.scenes[12].media;fs.writeFileSync(p,JSON.stringify(s,null,2)+'\\\\n')\"`,
     'This audit did NOT apply that edit.',

@@ -41,6 +41,50 @@ export function venvPython(root, venvName = '.venv-depth') {
   return path.join(root, venvName, bin, process.platform === 'win32' ? 'python.exe' : 'python');
 }
 
+/** Does torch import in .venv-depth? Never silently falls back to system Python. */
+export function venvHasTorch(root, probe = hasTorch) {
+  const py = venvPython(root);
+  if (!fs.existsSync(py)) return false;
+  return Boolean(probe({ cmd: py, prefix: [], label: py }));
+}
+
+/**
+ * Depth-mode policy (Round 15 bug fix). Model is the default in BOTH profiles
+ * whenever torch imports in .venv-depth. Gradient is ONLY an explicit choice.
+ * Pure given the torch probe and the existing metrics source.
+ */
+export function resolveDepthMode({ explicitMode = null, cfgMode = 'model', torchAvailable = false, metrics = null }) {
+  if (explicitMode === 'gradient') {
+    const modelSourced = (metrics?.scenes || []).some((s) => s.depthSource === 'model');
+    return {
+      mode: 'gradient',
+      warning: 'GRADIENT DEPTH - NOT REPRESENTATIVE' + (modelSourced
+        ? ' — explicit --depth gradient will OVERWRITE a model-sourced parallax-metrics.json' : ''),
+      error: null,
+    };
+  }
+  if (explicitMode === 'model') return { mode: 'model', warning: null, error: null };
+  if (torchAvailable) return { mode: 'model', warning: null, error: null };
+  // cfg.depth.mode=gradient is NOT permission to downgrade silently.
+  return {
+    mode: null,
+    warning: null,
+    error: 'torch is not importable in .venv-depth. Model depth is required by default (draft AND final). '
+      + 'Run: node scripts/film.mjs setup ; or EXPLICITLY opt into the labeled fallback: node scripts/film.mjs depth --depth gradient',
+    cfgMode,
+  };
+}
+
+/** True when the existing metrics were produced by the model. */
+export function modelSourcedMetrics(root) {
+  const p = path.resolve(root, 'out/review/parallax-metrics.json');
+  if (!fs.existsSync(p)) return null;
+  try {
+    const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return (j.scenes || []).some((s) => s.depthSource === 'model') ? j : null;
+  } catch { return null; }
+}
+
 /**
  * Choose an interpreter capable of running the depth model.
  * Returns { interp, createdVenv, manualSteps } or { error, manualSteps }.
@@ -108,10 +152,23 @@ export function prepareModelInterpreter(root, { install = true } = {}) {
 
 /** The depth stage runner (called from film.mjs). */
 export function runDepth({ cfg, args, graph, root = process.cwd(), profile = 'draft' }) {
-  const mode = args.depthMode || cfg.depth.mode;
   graph.log(`depth: profile=${profile}${profile === 'final' ? ' (final render gates unchanged)' : ' (draft output is NOT releasable)'}`);
+  const decision = resolveDepthMode({
+    explicitMode: args.depthMode || null,
+    cfgMode: cfg?.depth?.mode || 'model',
+    torchAvailable: venvHasTorch(root),
+    metrics: modelSourcedMetrics(root),
+  });
+  if (decision.error) {
+    graph.log(`depth: BLOCK ${decision.error}`);
+    throw new Error(decision.error);
+  }
+  const mode = decision.mode;
   if (mode === 'gradient') {
-    graph.log('depth: --depth gradient (explicit labeled fallback, no model)');
+    // Loud, impossible-to-miss label. This is a non-representative preview only.
+    const line = `${decision.warning} — explicit --depth gradient; model depth is NOT used.`;
+    graph.log(`depth: ${line}`);
+    console.error(`DEPTH WARNING: ${line}`);
     const py = venvPython(root);
     if (!fs.existsSync(py)) {
       graph.log(`depth: WARN ${path.basename(path.dirname(path.dirname(py)))} missing — using legacy 'python' (deprecated). Run: node scripts/film.mjs setup`);

@@ -22,8 +22,9 @@ test('auditText reports scene 13 and the exact cost guard values', () => {
   const text = lines.join('\n');
   assert.match(text, /world3d scenes \(4\): 1 \(sc-01\), 7 \(sc-07\), 13 \(sc-13\), 18 \(sc-18\)/);
   assert.match(text, /2\.5D parallax, NOT true 3D/);
-  assert.match(text, /Scene 13 .*measured 572 ms\/frame/);
-  assert.match(text, /11=61\.9, 12=57\.4, 14=69\.2/);
+  assert.match(text, /Scene 13 .*measured [\d.]+ ms\/frame/);
+  assert.match(text, /Round 15 baseline .*scene 13 = 572 ms\/frame/);
+  assert.match(text, /painted duplicates 11=61\.9, 12=57\.4, 14=69\.2/);
   assert.match(text, /FLAG FOR USER CONFIRMATION/);
   assert.match(text, /delete s\.scenes\[12\]\.media/);
   assert.match(text, /COST GUARD: world3d 23\.6% of duration; limit 25%/);

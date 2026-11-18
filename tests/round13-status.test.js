@@ -187,18 +187,17 @@ test('film next CLI parses only its own flags', () => {
   assert.throws(() => nextArgs(['--profile', 'release']), /must be draft or final/);
 });
 
-test('START_HERE.md gives the five plain commands and the safety rules', () => {
+test('START_HERE.md gives the film all flow and the safety rules', () => {
   const md = fs.readFileSync('START_HERE.md', 'utf8');
   for (const cmd of [
     'node scripts/film.mjs setup',
-    'node scripts/film.mjs ingest',
-    'node scripts/film.mjs depth',
-    'node scripts/film.mjs next',
-    'node scripts/film.mjs draft',
+    'node scripts/film.mjs all',
+    'node scripts/film.mjs all --draft',
   ]) assert.ok(md.includes(cmd), `missing command: ${cmd}`);
-  assert.match(md, /DRAFT - NOT RELEASABLE/);
+  assert.match(md, /NOT-RELEASABLE/);
   assert.match(md, /2\.5D/);
   assert.match(md, /not true 3D/);
+  assert.match(md, /not limb-animated/);
   assert.match(md, /no `--force`/);
   assert.match(md, /Nothing sets [\s\S]* automatically/);
 });
