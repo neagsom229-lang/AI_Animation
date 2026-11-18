@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './lib/film-config.mjs';
 import { buildImageRecords, groupDuplicates } from './lib/film-duplicates.mjs';
@@ -329,13 +330,108 @@ node scripts/film.mjs review --license-url https://example.com/terms</code></pre
   };
 }
 
+const WIZARD_STATE = 'out/review/wizard-state.json';
+
+/** Resume state: only scene numbers the USER finished, never inferred flags. */
+export function readWizardState(root = ROOT) {
+  const p = path.resolve(root, WIZARD_STATE);
+  if (!fs.existsSync(p)) return { completed: [], lastScene: null };
+  try {
+    const s = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return { completed: Array.isArray(s.completed) ? s.completed : [], lastScene: s.lastScene ?? null };
+  } catch { return { completed: [], lastScene: null }; }
+}
+
+export function writeWizardState(root, state) {
+  const p = path.resolve(root, WIZARD_STATE);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  return WIZARD_STATE;
+}
+
+/** Parse one typed wizard answer. Nothing is inferred or auto-filled. */
+export function parseWizardAnswer(line) {
+  const text = String(line || '').trim();
+  if (/^(q|quit|exit)$/i.test(text)) return { quit: true };
+  const parts = text.toLowerCase().split(/[\s,|/]+/).filter(Boolean);
+  if (parts.length !== 3) throw new Error('Answer as: y|n  clear|visible  y|n   (or q to quit)');
+  const [m, w, r] = parts;
+  if (!YES.has(m) && !NO.has(m)) throw new Error('matches narration must be y or n');
+  if (!['clear', 'visible'].includes(w)) throw new Error('watermark must be clear or visible');
+  if (!YES.has(r) && !NO.has(r)) throw new Error('reviewed must be y or n');
+  return { quit: false, matchesNarration: YES.has(m), watermarkCheck: w === 'clear', reviewed: YES.has(r) };
+}
+
+/** One-scene prompt with real paths, narration, size and duplicate flag. */
+export function wizardSceneText({ cfg, story, manifest, scene }) {
+  const n = Number(scene);
+  const entry = (manifest.scenes || []).find((e) => Number(e.scene) === n);
+  if (!entry) throw new Error(`Scene ${n} not in manifest`);
+  const storyScene = (story.scenes || [])[n - 1] || {};
+  const narration = storyScene.narration || {};
+  const groups = groupDuplicates((manifest.scenes || []).map((e) => ({
+    scene: Number(e.scene), exactHash: e.sha256, phash: e.phash,
+  })));
+  const group = groups.findIndex((g) => g.some((x) => Number(x.scene) === n));
+  const dup = group >= 0 ? `group ${group + 1}: ${groups[group].map((x) => x.scene).join('=')}` : 'none';
+  return [
+    `scene ${n} / ${(manifest.scenes || []).length}`,
+    `image: ${entry.file}`,
+    `size: ${entry.sourceWidth ?? '-'} x ${entry.sourceHeight ?? '-'} px`,
+    `duplicate: ${dup}`,
+    `narration (en): ${narration.en || ''}`,
+    `narration (km): ${narration.km || ''}`,
+    'answer: matches-narration(y|n)  watermark(clear|visible)  reviewed(y|n)   [q to quit]',
+  ].join('\n');
+}
+
+/** Interactive wizard loop. `ask(line)` is injectable for tests. */
+export async function runWizard({ root = ROOT, cfg, story, manifest, ask, reviewer = null }) {
+  const state = readWizardState(root);
+  const done = new Set(state.completed);
+  const askFn = ask || ((prompt) => new Promise((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    rl.question(prompt, (answer) => { rl.close(); resolve(answer); });
+  }));
+  const scenes = [...new Set((manifest.scenes || []).map((e) => Number(e.scene)))].sort((a, b) => a - b);
+  for (const n of scenes) {
+    if (done.has(n)) continue;
+    console.log(wizardSceneText({ cfg, story, manifest, scene: n }));
+    const answer = parseWizardAnswer(await askFn('> '));
+    if (answer.quit) {
+      state.lastScene = n;
+      writeWizardState(root, state);
+      console.log(`quit; resume with: node scripts/film.mjs review wizard (scene ${n} next)`);
+      return { quit: true, completed: done.size, remaining: scenes.length - done.size };
+    }
+    reviewScene({ root, scene: n, matchesNarration: answer.matchesNarration,
+      watermarkCheck: answer.watermarkCheck, reviewed: answer.reviewed, reviewer });
+    done.add(n);
+    state.completed = [...done].sort((a, b) => a - b);
+    state.lastScene = n;
+    writeWizardState(root, state);
+  }
+  console.log(`wizard complete: ${done.size}/${scenes.length} scenes recorded by you.`);
+  return { quit: false, completed: done.size, remaining: 0 };
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const a = parseArgs(argv);
   if (a.help) {
     console.log(`review commands:
   sheet                      build out/review/review.html
+  wizard                     one scene at a time; quit/resume (typed answers only)
   --scene N ...              set flags for one scene
   --license-url <url>        set intake.licenseTermsUrl in film.config.json`);
+    return 0;
+  }
+  if (a.mode === 'wizard') {
+    const cfg = loadConfig(ROOT);
+    const story = readJson(path.resolve(ROOT, cfg.story));
+    const manifestPath = path.resolve(ROOT, cfg.paths.illustrations, 'manifest.json');
+    if (!fs.existsSync(manifestPath)) throw new Error(`Missing ${manifestPath}. FIX: node scripts/film.mjs ingest`);
+    const manifest = readJson(manifestPath);
+    await runWizard({ root: ROOT, cfg, story, manifest, reviewer: a.reviewer });
     return 0;
   }
   if (a.licenseUrl) {
