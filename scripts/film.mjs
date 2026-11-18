@@ -33,7 +33,7 @@ const COMMANDS = ['setup', 'status', 'next', 'doctor', 'estimate', 'ingest', 'im
 
 /** Parse CLI args. Throws on unknown command/flag with exact usage. */
 export function parseArgs(argv) {
-  const a = { command: null, story: null, only: null, all: false, force: false, draft: false, strict: false, verbose: false, allowMissing: false, allowFallback: false, depthMode: null, profile: null };
+  const a = { command: null, story: null, only: null, all: false, force: false, draft: false, strict: false, verbose: false, allowMissing: false, allowFallback: false, depthMode: null, voiceName: null, profile: null };
   const rest = [...argv];
   if (rest.length && !rest[0].startsWith('-')) a.command = rest.shift();
   // `film review` owns its own flags (sheet / --scene / --license-url); pass the
@@ -82,6 +82,7 @@ export function parseArgs(argv) {
     else if (x === '--verbose') a.verbose = true;
     else if (x === '--allow-missing') a.allowMissing = true;
     else if (x === '--allow-fallback') a.allowFallback = true;
+    else if (x === '--voice' && rest[i + 1]) a.voiceName = rest[++i];
     else if (x === '--depth' && rest[i + 1]) {
       a.depthMode = rest[++i];
       if (!['model', 'gradient'].includes(a.depthMode)) throw new Error('--depth must be model or gradient');
@@ -243,6 +244,14 @@ export async function main(argv = process.argv.slice(2)) {
         break;
       }
       case 'voice': {
+        if (args.voiceName === 'recorded') {
+          const { main: recordedMain } = await import('./film-recorded-voice.mjs');
+          code = await recordedMain([
+            ...(args.story ? ['--story', args.story] : []),
+            ...(args.allowFallback ? ['--allow-fallback'] : []),
+          ]);
+          break;
+        }
         const vp = voicePython(ROOT);
         if (vp.warning) graph.log(`voice: WARN ${vp.warning}`);
         const voiceStarted = Date.now();

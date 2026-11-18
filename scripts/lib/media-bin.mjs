@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 /** Resolve the bundled ffprobe/ffmpeg binary (null when not installed). */
 export function bundledBinary(name) {
@@ -30,6 +30,20 @@ export function mediaCommand(name) {
   if (bundled) return { cmd: bundled, prefix: [], shell: false, bundled: true };
   const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
   return { cmd: npx, prefix: ['remotion', name], shell: process.platform === 'win32', bundled: false };
+}
+
+/** Run a media tool with raw buffers (PCM / loudnorm JSON on stderr). */
+export function runMediaRaw(name, args) {
+  const { cmd, prefix, shell } = mediaCommand(name);
+  const r = spawnSync(cmd, [...prefix, ...args], {
+    cwd: process.cwd(), shell, maxBuffer: 64 * 1024 * 1024, encoding: 'buffer',
+  });
+  return {
+    ok: r.status === 0,
+    status: r.status,
+    stdout: r.stdout || Buffer.alloc(0),
+    stderr: r.stderr || Buffer.alloc(0),
+  };
 }
 
 /** Run the media tool, never throw (returns {ok, out}). */
