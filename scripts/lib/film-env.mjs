@@ -118,12 +118,23 @@ let cached = null;
  * @param {string} root repo root
  * @param {{refresh?: boolean}} [opts]
  */
+/** True when the shell has the LEGACY env active (not the one .venv-depth). */
+export function activeLegacyVenv(env = process.env) {
+  const ve = String(env.VIRTUAL_ENV || '');
+  if (!ve) return false;
+  const name = path.basename(path.resolve(ve));
+  return name === '.venv' && name !== VENV_NAME;
+}
+
 export function probeEnvironment(root, opts = {}) {
   if (cached && !opts.refresh) return cached;
   const py = venvPython(root);
   const warnings = [];
   if (legacyVenvPresent(root)) {
     warnings.push('legacy .venv found — deprecated and ignored; the film pipeline now uses .venv-depth (kept on disk, nothing deleted)');
+  }
+  if (activeLegacyVenv()) {
+    warnings.push('ACTIVE ENV WARNING: the legacy .venv is active in this shell. Deactivate it and use .venv-depth (scripts/film.mjs setup); the film pipeline never uses .venv.');
   }
 
   const nodeOk = Number(process.versions.node.split('.')[0]) >= 18;

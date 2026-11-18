@@ -13,6 +13,15 @@ node scripts/film.mjs all
 node scripts/film.mjs all --draft
 ```
 
+Shortcut from npm (no global install):
+
+```powershell
+npm run film -- next --profile final
+# Optional PowerShell function — paste once into your profile:
+function film { node scripts/film.mjs @args }
+# then: film next --profile final
+```
+
 `film all` stops at the first blocker for the chosen profile and prints one action.
 It never loops, never forces, and never edits `assets-src/inbox/`. For a faster
 480p look use `node scripts/film.mjs draft --fast --all` (labelled
