@@ -29,7 +29,7 @@ import { profileForCommand, PROFILE_FINAL } from './lib/film-profile.mjs';
 import { writeStatusFile } from './lib/film-report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const COMMANDS = ['setup', 'status', 'next', 'doctor', 'estimate', 'ingest', 'images', 'review', 'upscale', 'depth', 'voice', 'preview', 'draft', 'render', 'publish', 'qa', 'all', 'watch', 'clean'];
+const COMMANDS = ['setup', 'status', 'next', 'doctor', 'estimate', 'ingest', 'images', 'review', 'upscale', 'depth', 'voice', 'preview', 'draft', 'render', 'final', 'publish', 'qa', 'all', 'watch', 'clean'];
 
 /** Parse CLI args. Throws on unknown command/flag with exact usage. */
 export function parseArgs(argv) {
@@ -269,6 +269,11 @@ export async function main(argv = process.argv.slice(2)) {
         runCmd('node', ['scripts/make.mjs', '--story', cfg.story, '--style', 'illustrated',
           '--min-duration', '120', ...(isFinal ? [] : ['--draft'])],
           { verbose: args.verbose, label: 'render', fix: 'Run film next; fix the ONE action it prints. Draft is the default profile; final: --profile final' });
+        break;
+      }
+      case 'final': {
+        const { main: finalMain } = await import('./film-final.mjs');
+        code = await finalMain({ cfg, args });
         break;
       }
       case 'publish':
