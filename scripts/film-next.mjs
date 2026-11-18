@@ -172,6 +172,8 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`BLOCKERS: ${next.blockers}${next.blockers ? ` (${gates.filter((g) => g.status === 'BLOCK').map((g) => g.name).join(', ')})` : ''}`);
   console.log(`NEXT: ${next.action}`);
   if (next.why) console.log(`      ${next.why}`);
+  console.log('CHECK: node scripts/film.mjs images check  (read-only inbox readiness)');
+  console.log('REVIEW: node scripts/film.mjs review wizard  (one scene at a time; typed answers only)');
   return 0;
 }
 
