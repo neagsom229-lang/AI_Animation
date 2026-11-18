@@ -105,10 +105,11 @@ test('venvPython path uses Scripts on Windows', () => {
   assert.ok(process.platform === 'win32' ? p.includes('Scripts') : p.includes('bin'));
 });
 
-test('gradient mode does not require torch; prepareModelInterpreter prints fixes when impossible', () => {
-  // We never call prepareModelInterpreter in gradient mode (film-depth branches first).
+test('model depth is the config default; gradient is explicit --depth gradient only', () => {
+  // Round 15 bug fix: config no longer silently selects gradient.
   const cfg = JSON.parse(fs.readFileSync('film.config.json', 'utf8'));
-  assert.equal(cfg.depth.mode, 'gradient');
+  assert.equal(cfg.depth.mode, 'model');
+  assert.ok(!('model' in cfg.depth), 'depth.model was a dead field (depth.py hardcodes the id)');
   // On Python 3.14 (no wheels) the prep returns an error WITH manual steps.
   const prep = prepareModelInterpreter('.', { install: false });
   if (prep.error) assert.ok(prep.manualSteps.length >= 2);

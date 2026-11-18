@@ -6,27 +6,22 @@
     "inbox": "assets-src/inbox",
     "originals": "assets-src/inbox/_originals",
     "illustrations": "assets-src/illustrations",
-    "music": "assets-src/music",
     "build": "build",
     "preview": "build/preview",
     "logs": "build/logs",
-    "state": "build/state.json",
-    "publish": "out/publish"
+    "state": "build/state.json"
   },
   "resolutions": {
     "master": [1920, 1080],
-    "draft": [1280, 720],
-    "vertical": [1080, 1920]
+    "draft": [1280, 720]
   },
   "tts": { "provider": "edge", "voice": "km-KH-PisethNeural", "rate": 0 },
-  "depth": { "mode": "gradient", "model": "depth-anything/Depth-Anything-V2-Small-hf" },
+  "depth": { "mode": "model" },
   "concurrency": 2,
-  "gpu": true,
   "quality": {
     "aspectTolerance": 0.02,
     "minWidth": 1920,
     "minHeight": 1080,
-    "noAlpha": true,
     "minSourceWidth": 1600
   },
   "intake": {

@@ -18,11 +18,11 @@ export function validateConfig(cfg) {
   if (typeof cfg.story !== 'string' || !cfg.story.trim()) errors.push('story path required');
   if (!Number.isInteger(cfg.fps) || cfg.fps <= 0) errors.push('fps must be a positive integer');
   const p = cfg.paths || {};
-  for (const k of ['inbox', 'originals', 'illustrations', 'music', 'build', 'preview', 'logs', 'state', 'publish']) {
+  for (const k of ['inbox', 'originals', 'illustrations', 'build', 'preview', 'logs', 'state']) {
     if (typeof p[k] !== 'string' || !p[k].trim()) errors.push(`paths.${k} required`);
   }
   const r = cfg.resolutions || {};
-  for (const k of ['master', 'draft', 'vertical']) {
+  for (const k of ['master', 'draft']) {
     if (!Array.isArray(r[k]) || r[k].length !== 2 || r[k].some((n) => !Number.isInteger(n) || n <= 0)) {
       errors.push(`resolutions.${k} must be [width, height] positive integers`);
     }
@@ -31,11 +31,9 @@ export function validateConfig(cfg) {
   if (typeof cfg.tts?.voice !== 'string' || !cfg.tts.voice.trim()) errors.push('tts.voice required');
   if (!['model', 'gradient'].includes(cfg.depth?.mode)) errors.push('depth.mode must be model or gradient');
   if (!Number.isInteger(cfg.concurrency) || cfg.concurrency < 1 || cfg.concurrency > 16) errors.push('concurrency must be 1..16');
-  if (typeof cfg.gpu !== 'boolean') errors.push('gpu must be boolean');
   const q = cfg.quality || {};
   if (!(q.aspectTolerance > 0 && q.aspectTolerance < 0.2)) errors.push('quality.aspectTolerance must be 0..0.2');
   if (!Number.isInteger(q.minWidth) || q.minWidth <= 0 || !Number.isInteger(q.minHeight) || q.minHeight <= 0) errors.push('quality minWidth/minHeight required');
-  if (typeof q.noAlpha !== 'boolean') errors.push('quality.noAlpha must be boolean');
   if (!Number.isInteger(q.minSourceWidth) || q.minSourceWidth <= 0) errors.push('quality.minSourceWidth must be a positive integer');
   const c = cfg.cost || {};
   if (!(c.world3dMaxFraction > 0 && c.world3dMaxFraction <= 1)) errors.push('cost.world3dMaxFraction must be 0..1');
