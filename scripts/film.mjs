@@ -29,7 +29,7 @@ import { profileForCommand, PROFILE_FINAL } from './lib/film-profile.mjs';
 import { writeStatusFile } from './lib/film-report.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const COMMANDS = ['setup', 'status', 'next', 'doctor', 'estimate', 'ingest', 'review', 'upscale', 'depth', 'voice', 'preview', 'draft', 'render', 'publish', 'qa', 'all', 'watch', 'clean'];
+const COMMANDS = ['setup', 'status', 'next', 'doctor', 'estimate', 'ingest', 'images', 'review', 'upscale', 'depth', 'voice', 'preview', 'draft', 'render', 'publish', 'qa', 'all', 'watch', 'clean'];
 
 /** Parse CLI args. Throws on unknown command/flag with exact usage. */
 export function parseArgs(argv) {
@@ -50,6 +50,11 @@ export function parseArgs(argv) {
   // `film clean` owns --plan/--apply/--confirm/--restore.
   if (a.command === 'clean') {
     a.cleanArgv = rest;
+    return a;
+  }
+  // `film images` owns pack|check and --scene.
+  if (a.command === 'images') {
+    a.imagesArgv = rest;
     return a;
   }
   for (let i = 0; i < rest.length; i += 1) {
@@ -203,6 +208,11 @@ export async function main(argv = process.argv.slice(2)) {
       case 'review': {
         const { main: reviewMain } = await import('./film-review.mjs');
         code = await reviewMain(args.reviewArgv || []);
+        break;
+      }
+      case 'images': {
+        const { main: imagesMain } = await import('./film-images.mjs');
+        code = await imagesMain(args.imagesArgv || []);
         break;
       }
       case 'doctor': {
