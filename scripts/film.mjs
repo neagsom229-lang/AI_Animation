@@ -273,10 +273,16 @@ export async function main(argv = process.argv.slice(2)) {
         graph.log(`voice: pinned=${cfg.tts.voice} rate=${cfg.tts.rate} elapsed=${Date.now() - voiceStarted} ms fallbackAllowed=${args.allowFallback}`);
         break;
       }
-      case 'preview':
-        await preview({ cfg, args, graph, data, force: args.force, only: args.only });
-        code = 0;
+      case 'preview': {
+        if (args.only) {
+          const { main: previewSceneMain } = await import('./film-preview-scene.mjs');
+          code = await previewSceneMain(['--scene', String(args.only)]);
+        } else {
+          await preview({ cfg, args, graph, data, force: args.force, only: args.only });
+          code = 0;
+        }
         break;
+      }
       case 'draft': {
         const { main: draftMain } = await import('./film-draft.mjs');
         code = await draftMain(args.draftArgv || []);

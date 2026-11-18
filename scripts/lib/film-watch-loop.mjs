@@ -34,8 +34,10 @@ export async function watch({ cfg, args, graph, ROOT }) {
       try { await main(['depth', '--story', cfg.story]); }
       catch (e) { graph.log(`watch: depth skipped (${e.message}) — model unavailable`); }
     }
-    try { await main(['preview', '--story', cfg.story, '--force']); }
-    catch (e) { graph.log(`watch: preview failed: ${e.message}`); }
+    for (const s of scenes) {
+      try { await main(['preview', '--story', cfg.story, '--scene', `scene=${s}`]); }
+      catch (e) { graph.log(`watch: preview scene ${s} failed: ${e.message}`); }
+    }
   };
 
   const onChange = (changedPath) => {
