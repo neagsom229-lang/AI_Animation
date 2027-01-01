@@ -25,7 +25,7 @@ jobs:
         run: |
           python -m venv .venv-depth
           .venv-depth/bin/python -m pip install --upgrade pip
-          .venv-depth/bin/python -m pip install torch transformers pillow numpy edge-tts
+          .venv-depth/bin/python -m pip install -r requirements.txt
       - name: Install dependencies
         run: npm ci
       - name: TypeScript
