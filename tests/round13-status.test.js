@@ -39,8 +39,14 @@ function makeRoot() {
       { scene: 'sc-03', depthSource: 'model', limitFactor: 0.78 },
     ],
   }, null, 2));
-  fs.writeFileSync(path.join(cache, 'sc-01-abc123.mp4'), 'x');
-  fs.writeFileSync(path.join(cache, 'sc-02-def456.mp4'), 'yy');
+  const sc1 = path.join(cache, 'sc-01-abc123.mp4');
+  const sc2 = path.join(cache, 'sc-02-def456.mp4');
+  fs.writeFileSync(sc1, 'x');
+  fs.writeFileSync(sc2, 'yy');
+  // Pin mtimes so lastRender is deterministic regardless of wall-clock date.
+  const fixedMtime = new Date('2026-11-18T02:00:00.000Z');
+  fs.utimesSync(sc1, fixedMtime, fixedMtime);
+  fs.utimesSync(sc2, fixedMtime, fixedMtime);
   const story = JSON.parse(fs.readFileSync('src/stories/khmer-empire.json', 'utf8'));
   story.scenes = story.scenes.slice(0, 3);
   return { root: TMP, cfg, story };

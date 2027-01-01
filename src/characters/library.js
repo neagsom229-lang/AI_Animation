@@ -18,26 +18,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseGlb } from '../../scripts/lib/vrm-shrink.mjs';
+import {
+  CHARACTER_LIBRARY_PATH,
+  MODEL_TYPES,
+  FACE_RIGS,
+  CHARACTER_STYLES,
+  CLIP_ACTIONS,
+  MIN_CHARACTER_HEIGHT_M,
+  MAX_CHARACTER_HEIGHT_M,
+  indexCharacters,
+} from './library-core.js';
+
+export {
+  CHARACTER_LIBRARY_PATH,
+  MODEL_TYPES,
+  FACE_RIGS,
+  CHARACTER_STYLES,
+  CLIP_ACTIONS,
+  MIN_CHARACTER_HEIGHT_M,
+  MAX_CHARACTER_HEIGHT_M,
+  indexCharacters,
+};
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
-
-/** The library file (repo-root relative). */
-export const CHARACTER_LIBRARY_PATH = 'src/characters/characters.json';
-
-/** Model types the renderer knows how to load. */
-export const MODEL_TYPES = ['vrm', 'glb', 'none'];
-/** Face rig kinds the renderer knows how to drive. */
-export const FACE_RIGS = ['visemes', 'jaw', 'none'];
-/** Rendering styles. `relief` overrides the model's own materials with the
- *  carved-sandstone material of the Angkor Wat bas-reliefs. */
-export const CHARACTER_STYLES = ['default', 'relief'];
-/** The four actions a character can be asked to perform. */
-export const CLIP_ACTIONS = ['idle', 'talk', 'gesture', 'walk'];
-
-/** Human heights a film character may have (metres). */
-export const MIN_CHARACTER_HEIGHT_M = 1.5;
-export const MAX_CHARACTER_HEIGHT_M = 1.8;
 
 /**
  * Read and parse the library.
@@ -61,27 +65,6 @@ export function loadCharacterLibrary(repoRoot = ROOT) {
     throw new Error(`Character library must have a characters array: ${file}`);
   }
   return parsed;
-}
-
-/**
- * Index the library by id.
- *
- * @returns {Map<string, object>}
- * @throws {Error} on a duplicate id (a silent overwrite would make the
- *   wrong character appear in the film)
- */
-export function indexCharacters(library) {
-  const index = new Map();
-  for (const entry of library.characters) {
-    if (!entry || typeof entry.id !== 'string' || !entry.id.trim()) {
-      throw new Error('Every library character needs a non-empty id.');
-    }
-    if (index.has(entry.id)) {
-      throw new Error(`Duplicate character id in the library: "${entry.id}".`);
-    }
-    index.set(entry.id, entry);
-  }
-  return index;
 }
 
 /**
