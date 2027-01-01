@@ -31,7 +31,7 @@
  *
  * Flow: story JSON -> edge-tts voice (or --mock) -> voice.json (real durations
  * + 20 Hz envelopes) -> Remotion render -> out/<story>.mp4 + contact sheet.
- * --draft renders 720p to out/<story>-draft.mp4 (+ <story>-draft-contact.png)
+ * --draft renders 720p to out/<story>-DRAFT-NOT-RELEASABLE.mp4 (+ <story>-DRAFT-NOT-RELEASABLE-contact.png)
  * so it never clobbers the shipped 1080p artifact.
  * There is NO automatic mock fallback: if real TTS fails, the script exits 1.
  */
@@ -43,6 +43,7 @@ import { pathToFileURL } from 'node:url';
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import { getOrCreateBundle } from './lib/bundle-cache.mjs';
 import { validateStory, KNOWN_LANGUAGES } from '../src/core/story.js';
+import { validateCharacterLibrary } from '../src/characters/library.js';
 import { buildSrt } from './lib/srt.mjs';
 import { resolveBrowser } from './lib/browser.mjs';
 import {
@@ -70,6 +71,15 @@ export function parseArgs(argv) {
     gpu: true,
     software: false,
     draft: false,
+    storyboard: false,
+    style: 'auto',
+    vertical: false,
+    minDuration: 120,
+    allowMissing: false,
+    englishSubtitles: false,
+    tts: 'edge',
+    rate: null,
+    noPronunciation: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -80,7 +90,19 @@ export function parseArgs(argv) {
     else if (a === '--gpu') { args.gpu = true; args.software = false; }
     else if (a === '--software') { args.software = true; args.gpu = false; }
     else if (a === '--draft') { args.draft = true; }
+    else if (a === '--storyboard') { args.storyboard = true; }
+    else if (a === '--style' && argv[i + 1]) { args.style = argv[++i]; }
+    else if (a === '--vertical') { args.vertical = true; }
+    else if (a === '--min-duration' && argv[i + 1]) { args.minDuration = Number(argv[++i]); }
+    else if (a === '--allow-missing') { args.allowMissing = true; }
+    else if (a === '--english-subtitles') { args.englishSubtitles = true; }
+    else if (a === '--tts' && argv[i + 1]) { args.tts = argv[++i]; }
+    else if (a === '--rate' && argv[i + 1]) { args.rate = Number(argv[++i]); }
+    else if (a === '--no-pronunciation') { args.noPronunciation = true; }
     else { throw new Error(`Unknown or incomplete argument: ${a}`); }
+  }
+  if (!['auto', '3d', 'illustrated'].includes(args.style)) {
+    throw new Error(`--style "${args.style}" is unknown. Valid: auto, 3d, illustrated.`);
   }
   if (!KNOWN_LANGUAGES.includes(args.lang)) {
     throw new Error(`--lang "${args.lang}" is unknown. Valid languages: ${KNOWN_LANGUAGES.join(', ')}.`);
@@ -97,10 +119,38 @@ async function main() {
   const voice = args.voice || (lang === 'en' ? 'en-US-AriaNeural' : 'km-KH-PisethNeural');
 
   console.log(`[Kuanimation Studio] Making film from story: ${storyPath} (lang: ${lang}, voice: ${voice}, mock: ${mock}, draft: ${args.draft})`);
+  if (args.draft) console.log('DRAFT - NOT RELEASABLE (relaxed gates; labelled output)');
+
+  // Style dispatch: --style illustrated, or auto-detect the illustrated schema.
+  // The 3D style remains the default for all existing stories.
+  const storyForStyle = JSON.parse(fs.readFileSync(storyPath, 'utf-8'));
+  const wantIllustrated =
+    args.style === 'illustrated' || (args.style === 'auto' && storyForStyle.style === 'illustrated');
+  if (wantIllustrated) {
+    const { main: illustratedMain } = await import('./make-illustrated.mjs');
+    const delegated = ['--story', storyPath, '--lang', lang, '--voice', voice];
+    if (mock) delegated.push('--mock');
+    if (args.draft) delegated.push('--draft');
+    if (args.vertical) delegated.push('--vertical');
+    if (args.allowMissing) delegated.push('--allow-missing');
+    if (args.storyboard) delegated.push('--storyboard');
+    if (args.englishSubtitles) delegated.push('--english-subtitles');
+    if (args.tts !== 'edge') delegated.push('--tts', args.tts);
+    if (args.rate !== null) delegated.push('--rate', String(args.rate));
+    if (args.noPronunciation) delegated.push('--no-pronunciation');
+    if (args.software) delegated.push('--software');
+    delegated.push('--min-duration', String(args.minDuration));
+    await illustratedMain(delegated);
+    return;
+  }
 
   // Validate the story BEFORE spending any time on TTS/render.
   const story = JSON.parse(fs.readFileSync(storyPath, 'utf-8'));
-  validateStory(story);
+  // The character library is validated first: a broken library entry must
+  // fail loudly before any network call.
+  const library = validateCharacterLibrary();
+  console.log(`[Assert] Character library OK (${library.characters.length} characters).`);
+  validateStory(story, { library });
   console.log('[Assert] Story schema validation passed.');
 
   try {
@@ -154,6 +204,19 @@ async function main() {
     }
   }
   console.log('[Assert] Voice generation assertions passed successfully.');
+
+  // --storyboard: low-res stills + voice animatic for approval. Reuses the
+  // voice generated above, then exits before any 1080p render (Round 5).
+  if (args.storyboard) {
+    const { runStoryboard } = await import('./storyboard.mjs');
+    const storyName = path.basename(storyPath, '.json');
+    await runStoryboard({
+      story: storyPath,
+      voice: 'public/voice.json',
+      out: path.join('./out', `${storyName}-storyboard`),
+    });
+    return;
+  }
 
   const inputProps = { story, voiceData, isMock: mock, isDraft: args.draft };
 
@@ -214,7 +277,7 @@ async function main() {
   fs.mkdirSync(outDir, { recursive: true });
   // Draft renders go to <story>-draft.mp4 so they never clobber the shipped
   // final render at <story>.mp4 (the draft's purpose is a fast iteration loop).
-  const outSuffix = mock ? '-MOCK.mp4' : args.draft ? '-draft.mp4' : '.mp4';
+  const outSuffix = mock ? '-MOCK.mp4' : args.draft ? '-DRAFT-NOT-RELEASABLE.mp4' : '.mp4';
   const outVideoPath = path.join(outDir, `${storyName}${outSuffix}`);
 
   const renderStart = Date.now();

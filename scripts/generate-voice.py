@@ -22,10 +22,125 @@ import tempfile
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
-async def generate_edge_tts(text, voice, out_path):
+# Khmer proper-noun pronunciation substitutions (Phase 5).
+# Keys are the names as they appear in the story; values are a Khmer
+# phonetic spelling that edge-tts / Azure pronounce more faithfully.
+# Applied to spoken narration only, never to subtitles.
+PRONUNCIATION = {
+    "Jayavarman": "ជ័យវរ្ម័ន",
+    "Yasodharapura": "យសោធរបុរៈ",
+    "Suryavarman": "សូរ្យវរ្ម័ន",
+    "Bayon": "បាយ័ន",
+    "Roluos": "រលួស",
+    "Kulen": "គូលេន",
+}
+
+
+def apply_pronunciation(text):
+    """Substitute English proper nouns with Khmer phonetic spellings."""
+    out = text
+    for en, km in PRONUNCIATION.items():
+        out = out.replace(en, km)
+    return out
+
+
+async def generate_edge_tts(text, voice, out_path, rate=None):
     import edge_tts
-    communicate = edge_tts.Communicate(text, voice)
+    # edge-tts rate accepts e.g. "-10%" / "+5%".
+    kwargs = {}
+    if rate:
+        sign = "+" if rate > 0 else ""
+        kwargs["rate"] = f"{sign}{rate}%"
+    communicate = edge_tts.Communicate(text, voice, **kwargs)
     await communicate.save(out_path)
+
+
+def alternate_voices(voice):
+    """Alternate Khmer voices to try when the primary returns no audio."""
+    alts = {"km-KH-PisethNeural": ["km-KH-SreymomNeural"],
+            "km-KH-SreymomNeural": ["km-KH-PisethNeural"]}
+    return alts.get(voice, [])
+
+
+def generate_edge_with_retry(text, voice, out_path, rate=None, attempts=3,
+                             allow_fallback=False, scene_id='?'):
+    """Retry the PINNED voice 3 times with backoff; fallback only when allowed.
+
+    Default: never switch narrator. After 3 failed primary attempts, STOP with a
+    clear error. With allow_fallback=True only, try the documented alternate
+    voices once each and log every scene that used one.
+    """
+    import time
+    last = None
+    for attempt in range(attempts):
+        try:
+            asyncio.run(generate_edge_tts(text, voice, out_path, rate))
+            if os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+                return voice
+            last = RuntimeError('edge-tts returned no audio')
+        except Exception as e:
+            last = e
+        print(f"[WARN] scene {scene_id}: edge-tts '{voice}' attempt {attempt + 1}/{attempts} failed: {str(last)[:100]}")
+        if attempt + 1 < attempts:
+            time.sleep(0.5 * (2 ** attempt))  # 0.5s, 1s backoff
+
+    if not allow_fallback:
+        raise RuntimeError(
+            f"scene {scene_id}: pinned voice '{voice}' failed {attempts} times ({last}). "
+            "STOPPING — narrator would change silently. Re-run with --allow-fallback "
+            "only if you accept a different voice; the scene will be logged."
+        )
+
+    for alt in alternate_voices(voice):
+        try:
+            asyncio.run(generate_edge_tts(text, alt, out_path, rate))
+            if os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+                print(f"[FALLBACK] scene {scene_id}: pinned '{voice}' unavailable; used '{alt}' (EXPLICIT --allow-fallback).")
+                return alt
+        except Exception as e:
+            last = e
+            print(f"[WARN] scene {scene_id}: fallback voice '{alt}' failed: {str(e)[:100]}")
+    raise last or RuntimeError(f"scene {scene_id}: no voice produced audio")
+
+
+async def generate_azure_tts(text, voice, out_path, rate=None):
+    """Azure Cognitive Services Speech (official SDK), key from env only.
+
+    Never logs or writes the key. Voice name maps to a full Azure voice id via
+    AZURE_VOICE_<name> env or the default km-KH voices.
+    """
+    import os
+    import azure.cognitiveservices.speech as speechsdk
+    key = os.environ.get("AZURE_SPEECH_KEY")
+    region = os.environ.get("AZURE_SPEECH_REGION")
+    if not key or not region:
+        print("[Error] Azure TTS needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION env vars.")
+        sys.exit(1)
+    config = speechsdk.SpeechConfig(subscription=key, region=region)
+    # Full Azure voice id: env override, else map Khmer neural voices.
+    voice_id = os.environ.get("AZURE_VOICE", {
+        "km-KH-PisethNeural": "km-KH-PisethNeural",
+        "km-KH-SreymomNeural": "km-KH-SreymomNeural",
+        "en-US-AriaNeural": "en-US-AriaNeural",
+    }.get(voice, voice))
+    config.speech_synthesis_voice_name = voice_id
+    if rate:
+        sign = "+" if rate > 0 else ""
+        # SSML rate is a multiplicative factor; approximate percent as 0.01*rate.
+        factor = 1.0 + rate / 100.0
+        ssml = (
+            f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/Synthesis" '
+            f'xml:lang="km-KH"><voice name="{voice_id}">'
+            f'<prosody rate="{factor:.2f}">{text}</prosody></voice></speak>'
+        )
+        result = speechsdk.SpeechSynthesizer(speech_config=config, audio_config=None).speak_ssml_async(ssml).get()
+    else:
+        result = speechsdk.SpeechSynthesizer(speech_config=config, audio_config=None).speak_text_async(text).get()
+    if result.reason != speechsdk.ResultReason.SynthesizingAudioCompleted:
+        print(f"[Error] Azure TTS failed: {result.reason}")
+        sys.exit(1)
+    with open(out_path, "wb") as f:
+        f.write(result.audio_data)
 
 def get_npx():
     npx = shutil.which("npx") or shutil.which("npx.cmd")
@@ -164,9 +279,17 @@ def main():
                         help='edge-tts voice name; default depends on --lang '
                              '(km-KH-PisethNeural for km, en-US-AriaNeural for en)')
     parser.add_argument('--mock', action='store_true', help='Use mock synthesis with explicit --mock flag')
+    parser.add_argument('--tts', choices=['edge', 'azure'], default='edge',
+                        help='TTS provider (Phase 5). edge=default for drafts; azure=official API (key from env, never committed).')
+    parser.add_argument('--rate', type=int, default=None,
+                        help='Pacing as a percent, e.g. -10 (slower) or 5 (faster).')
+    parser.add_argument('--no-pronunciation', action='store_true',
+                        help='Disable the Khmer proper-noun pronunciation substitution table.')
     parser.add_argument('--out', default='public/voice')
     parser.add_argument('--json', default='public/voice.json',
                         help='Where to write the voice.json data file')
+    parser.add_argument('--allow-fallback', action='store_true',
+                        help='Permit a DIFFERENT narrator voice after 3 failed primary attempts (logged per scene)')
     parser.add_argument('--doctor', action='store_true', help='Run doctor check and exit')
     args = parser.parse_args()
 
@@ -199,23 +322,36 @@ def main():
               f"Add new voices to KNOWN_VOICES in scripts/generate-voice.py after verifying them with edge-tts.")
         sys.exit(1)
 
-    provider = "mock" if args.mock else "edge-tts"
+    provider = "mock" if args.mock else ("azure" if args.tts == "azure" else "edge-tts")
     sample_rate = 22050
     voice_data = {
         "story": args.story,
         "title": story.get("title", ""),
         "language": lang,
         "voice": voice,
+        "voiceId": voice,          # pinned narrator, never silently changed
         "provider": provider,
+        "rate": args.rate,
+        "allowFallback": bool(args.allow_fallback),
+        "fallbackScenes": [],
         "scenes": []
     }
 
-    print(f"[Voice Generator] Story: {args.story} | Lang: {lang} | Voice: {voice} | Provider: {provider}")
+    print(f"[Voice Generator] Story: {args.story} | Lang: {lang} | Voice: {voice} | Provider: {provider} | Rate: {args.rate}")
 
     for scene_idx, scene in enumerate(story.get("scenes", [])):
         scene_id = scene.get("id", f"scene{scene_idx+1}")
         dialogue_list = scene.get("dialogue", [])
-        
+
+        # Illustrated schema: narration = {km, en}. Build one narrator line in
+        # the requested language; the English gloss becomes the subtitle.
+        if not dialogue_list and isinstance(scene.get("narration"), dict):
+            narr = scene["narration"]
+            spoken = narr.get(lang) or narr.get("km") or narr.get("en")
+            gloss = narr.get("en") if lang != "en" else narr.get("km")
+            if spoken:
+                dialogue_list = [{"speaker": "narrator", "text": spoken, "subtitle": gloss or spoken}]
+
         if not dialogue_list:
             if scene.get("silent"):
                 # Silent establishing scene: plays public/voice/k0-silence.mp3
@@ -229,10 +365,14 @@ def main():
         scene_total_dur = 0.0
 
         for line_idx, dlg in enumerate(dialogue_list):
+            used_voice = voice
             text = dlg.get("text", "")
             subtitle = dlg.get("subtitle", text)
-            
-            cache_seed = f"{text}::{voice}::{provider}::{'mock' if args.mock else 'real'}"
+            # Pronunciation substitution applies to spoken audio only.
+            spoken = text if args.no_pronunciation else apply_pronunciation(text)
+
+            cache_seed = (f"{spoken}::{voice}::{provider}::{args.rate}::"
+                          f"{'mock' if args.mock else 'real'}")
             text_hash = hashlib.md5(cache_seed.encode('utf-8')).hexdigest()
 
             prefix = "mock-" if args.mock else ""
@@ -275,15 +415,27 @@ def main():
                         wav_file.writeframes(struct.pack('<h', sample))
                 os.replace(tmp_path, audio_path)
             else:
+                used_voice = voice
                 try:
                     tmp_path = audio_path + ".tmp"
-                    asyncio.run(generate_edge_tts(text, voice, tmp_path))
+                    if args.tts == "azure":
+                        asyncio.run(generate_azure_tts(spoken, voice, tmp_path, args.rate))
+                    else:
+                        used_voice = generate_edge_with_retry(
+                            spoken, voice, tmp_path, args.rate,
+                            allow_fallback=args.allow_fallback, scene_id=scene_id)
                     os.replace(tmp_path, audio_path)
                 except Exception as e:
-                    print(f"[Error] edge-tts generation failed for '{text}': {e}")
+                    print(f"[Error] {provider} generation failed for '{spoken}': {e}")
                     sys.exit(1)
 
             exact_dur, env = process_audio_file(audio_path, is_mock=args.mock)
+
+            if used_voice != voice:
+                voice_data["fallbackScenes"].append({
+                    "scene": scene_id, "id": scene_id,
+                    "requested": voice, "used": used_voice,
+                })
 
             scene_lines.append({
                 "file": rel_path,
@@ -292,6 +444,7 @@ def main():
                 "subtitle": subtitle,
                 "env": env,
                 "silent": bool(dlg.get("silent")),
+                "voiceUsed": used_voice,
             })
             scene_total_dur += exact_dur
 
@@ -299,6 +452,9 @@ def main():
             "id": scene_id,
             "name": scene.get("name", ""),
             "dur": round(scene_total_dur, 3),
+            "duration": round(scene_total_dur, 3),
+            "voiceId": voice,
+            "rate": args.rate,
             "lines": scene_lines
         })
 

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "sourceStory": "src/stories/khmer-empire.json",
+  "note": "Painted scenes are 2.5D parallax (depth-based camera movement), NOT true 3D; painted people are not limb-animated. Only hybrid3d scenes have character limb animation. Ambient effects are deterministic frame-pure functions of the frame number — no Math.random and no wall-clock time.",
+  "actionVocabulary": ["idle", "talk", "gesture", "walk"],
+  "cameraVocabulary": ["push-in", "push-out", "truck-left", "truck-right", "crane-up", "static"],
+  "ambientVocabulary": ["mist", "dust", "birds", "water-shimmer", "fire-embers"],
+  "hybrid3dLimit": 4,
+  "world3dMaxFraction": 0.25,
+  "depthLayers": {
+    "edgeAwareSeparation": true,
+    "limiterBlur": true,
+    "note": "At the parallax limiter, near/far layers are separated by depth edges and the weak layer is blurred so painted faces and hands do not smear. Still 2.5D, never true 3D."
+  },
+  "scene13OneLineEdit": "node -e \"const fs=require('fs');const p='src/stories/khmer-empire.json';const s=JSON.parse(fs.readFileSync(p));delete s.scenes[12].media;fs.writeFileSync(p,JSON.stringify(s,null,2)+'\\n')\"",
+  "scenes": [
+    { "scene": 1, "id": "sc-01", "type": "hybrid3d", "character": "narrator", "action": "idle", "shot": "dawn establishing", "camera": "crane-up", "ambient": ["mist"] },
+    { "scene": 2, "id": "sc-02", "type": "illustration", "camera": "push-in", "ambient": ["dust", "birds"] },
+    { "scene": 3, "id": "sc-03", "type": "illustration", "camera": "truck-right", "ambient": ["mist", "dust"] },
+    { "scene": 4, "id": "sc-04", "type": "illustration", "camera": "crane-up", "ambient": ["dust", "mist"] },
+    { "scene": 5, "id": "sc-05", "type": "illustration", "camera": "truck-left", "ambient": ["water-shimmer", "mist"] },
+    { "scene": 6, "id": "sc-06", "type": "illustration", "camera": "push-in", "ambient": ["dust", "fire-embers"] },
+    { "scene": 7, "id": "sc-07", "type": "hybrid3d", "character": "hero", "action": "gesture", "shot": "masons at work", "camera": "crane-up", "ambient": ["dust"] },
+    { "scene": 8, "id": "sc-08", "type": "illustration", "camera": "push-out", "ambient": ["water-shimmer", "birds"] },
+    { "scene": 9, "id": "sc-09", "type": "illustration", "camera": "push-in", "ambient": ["dust", "fire-embers"], "ambientNote": "stone dust from carving" },
+    { "scene": 10, "id": "sc-10", "type": "illustration", "camera": "truck-right", "ambient": ["dust", "birds"] },
+    { "scene": 11, "id": "sc-11", "type": "illustration", "camera": "push-in", "ambient": ["fire-embers", "dust"], "ambientNote": "fire and embers" },
+    { "scene": 12, "id": "sc-12", "type": "illustration", "camera": "crane-up", "ambient": ["mist", "birds"] },
+    { "scene": 13, "id": "sc-13", "type": "hybrid3d", "character": "jaya", "action": "talk", "shot": "Bayon faces / address", "camera": "push-in", "ambient": ["mist"] },
+    { "scene": 14, "id": "sc-14", "type": "illustration", "camera": "push-out", "ambient": ["mist", "dust"] },
+    { "scene": 15, "id": "sc-15", "type": "illustration", "camera": "truck-left", "ambient": ["dust", "birds"], "ambientNote": "market dust and birds" },
+    { "scene": 16, "id": "sc-16", "type": "illustration", "camera": "push-out", "ambient": ["dust", "mist"] },
+    { "scene": 17, "id": "sc-17", "type": "illustration", "camera": "crane-up", "ambient": ["mist", "birds"] },
+    { "scene": 18, "id": "sc-18", "type": "hybrid3d", "character": "narrator", "action": "idle", "shot": "present-day dawn", "camera": "static", "ambient": ["mist"] }
+  ]
+}

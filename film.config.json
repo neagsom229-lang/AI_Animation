@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "story": "src/stories/khmer-empire.json",
+  "fps": 30,
+  "paths": {
+    "inbox": "assets-src/inbox",
+    "originals": "assets-src/inbox/_originals",
+    "illustrations": "assets-src/illustrations",
+    "build": "build",
+    "preview": "build/preview",
+    "logs": "build/logs",
+    "state": "build/state.json"
+  },
+  "resolutions": {
+    "master": [1920, 1080],
+    "draft": [1280, 720]
+  },
+  "tts": { "provider": "edge", "voice": "km-KH-PisethNeural", "rate": 0 },
+  "depth": { "mode": "model" },
+  "concurrency": 2,
+  "quality": {
+    "aspectTolerance": 0.02,
+    "minWidth": 1920,
+    "minHeight": 1080,
+    "minSourceWidth": 1600
+  },
+  "intake": {
+    "tool": "user-provided illustration",
+    "licenseTermsUrl": "",
+    "promptFile": "docs/ILLUSTRATION_PROMPTS.md"
+  },
+  "cost": {
+    "world3dMaxFraction": 0.25,
+    "msPerFrame": { "illustration": 100, "world3d": 1000, "clip": 40 }
+  }
+}

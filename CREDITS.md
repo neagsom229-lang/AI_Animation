@@ -135,11 +135,11 @@ Files used: `kenney-castle-stairs-stone.glb`, `kenney-castle-wall.glb`,
 
 ## 9. Angkor Wat set — Poly Haven PBR textures (CC0)
 
-Downloaded 2026-11-16 via the official API (`https://api.polyhaven.com/files/<id>`), every file MD5-verified against the checksum the API publishes. `nor_gl` = OpenGL-orientation normal (the pose this pipeline uses), 1k JPG, designed for `MeshStandardMaterial`. Used by `remotion/compositions/AngkorWorld.tsx` / `SceneWorld.tsx`. All Poly Haven assets are CC0 (https://polyhaven.com/license) — no attribution required; credited for provenance. `large_sandstone_blocks_01` is used for the gallery tier bodies, `old_sandstone_02` for walls/gopura/prangs, `mossy_sandstone` for moss accents + corbel courses, `red_laterite_soil_stones` for the laterite terrace/causeway, `dry_ground_01` (�5) for the dry-earth forest floor, `palm_bark` for procedural palm trunks. (`grass_ground` was the floor before Round 4 and is no longer referenced.)
+Downloaded 2026-11-16 via the official API (`https://api.polyhaven.com/files/<id>`), every file MD5-verified against the checksum the API publishes. `nor_gl` = OpenGL-orientation normal (the pose this pipeline uses), 1k JPG, designed for `MeshStandardMaterial`. Used by `remotion/compositions/AngkorWorld.tsx` / `SceneWorld.tsx`. All Poly Haven assets are CC0 (https://polyhaven.com/license) — no attribution required; credited for provenance. `large_sandstone_blocks_01` is used for the gallery tier bodies, `old_sandstone_02` for walls/gopura/prangs, `mossy_sandstone` for moss accents + corbel courses, `red_laterite_soil_stones` for the laterite terrace/causeway, `dry_ground_01` (�5) for the dry-earth forest floor, `palm_bark` for procedural palm trunks. (`grass_ground` was the floor before Round 4 and is no longer referenced.)
 
 | Asset | File (1k JPG) | MD5 | Used as |
 |---|---|---|---|
-| old_sandstone_02 | old_sandstone_02_diff_1k.jpg / _nor_gl_1k.jpg / _rough_1k.jpg | 45235f7669057df7cdbb24cac89beede / 896ccd3108b5376f3ffa9f141e2086fb / 4c01a032f589b5dbe1156bb1968f35ef | wall/gopura/prang albedo+normal+rough |
+| old_sandstone_02 | old_sandstone_02_diff_1k.jpg / old_sandstone_02_nor_gl_1k.jpg / old_sandstone_02_rough_1k.jpg | 45235f7669057df7cdbb24cac89beede / 896ccd3108b5376f3ffa9f141e2086fb / 4c01a032f589b5dbe1156bb1968f35ef | wall/gopura/prang albedo+normal+rough; also the "relief" character style (remotion/lib/relief.ts) |
 | large_sandstone_blocks_01 | large_sandstone_blocks_01_diff_1k.jpg / _nor_gl_1k.jpg / _rough_1k.jpg | 78dd6175efd141c63bf19cc40f97cb9a / cb9717ae6a54990c0bc57b1e10f674a8 / 86bbd9600437cdcacc989423a8d49b1d | gallery tier bodies, moat banks |
 | mossy_sandstone | mossy_sandstone_diff_1k.jpg / _nor_gl_1k.jpg / _rough_1k.jpg | c5fecb142f49694839236182d2449deb / cc30004b15373b0f42ad26bdc232673e / 791f76663a4e483b4e8605f75e9436d8 | moss courses, corbel rings, gopura cap, naga finials |
 | grass_ground | grass_ground_diff_1k.jpg / _nor_gl_1k.jpg / _rough_1k.jpg | 299047258586c762735b7284d3c662c3 / d518c5b2af6f2c0297bc807b351f511f / 2e6afca246cf6b80bdb53f46fe7e5ce5 | staged (floor texture before Round 4; not referenced by the current compositions) |
@@ -182,6 +182,45 @@ Kept for provenance/inspection only — none of these are referenced by the film
 - Quaternius *Modular Ruins*: `License.txt` (CC0 1.0, confirmed).
 - Quaternius *Ultimate Animated Character* source files that were superseded by
   the optimised GLBs above.
+
+## Software dependency licenses (see THIRD_PARTY_LICENSES.md)
+
+The exhaustive, file-quoted license record for every npm dependency, Python
+tool, model and asset is in `THIRD_PARTY_LICENSES.md` (regenerate with
+`node scripts/gen-licenses.mjs`). Note for the rights-holder, quoted from the
+installed files, not interpreted:
+
+- **Remotion 4.0.542** and `@remotion/{bundler,cli,renderer}` declare
+  `SEE LICENSE IN LICENSE.md`; that file states a **two-tier** license
+  ("Individuals and small companies are allowed to use Remotion for free (even
+  commercial), while a company license is required for for-profit organizations
+  of a certain size"). Remotion is **not** MIT/Apache/CC0. Whether a Company
+  License is needed depends on the legal entity and is **not asserted here**.
+- **edge-tts 7.3.1** (build-time TTS tool): its installed LICENSE states
+  "The MIT license is used for 'src/edge_tts/srt_composer.py' only. All remaining
+  files are licensed under the LGPLv3." LGPLv3 is outside the permissive
+  allow-list; flagged, not silently accepted. It is used only as a local
+  command-line tool to synthesize narration, not bundled into the film.
+- **Depth Anything V2 Small**: Apache-2.0 (quoted in §10 below).
+
+## 10. Illustrated film — depth model & tooling (added on `illustrated` branch)
+
+- **Depth Anything V2 Small** (`depth-anything/Depth-Anything-V2-Small-hf`) —
+  used by `scripts/depth.py --depth model` to generate 16-bit depth maps.
+  **License: Apache-2.0** (permissive, commercial use allowed), verified from
+  the model card https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+  on **2026-11-17** (card shows "License: apache-2.0"). NOT a non-commercial
+  checkpoint. `scripts/depth.py --license-check` re-asserts the allow-list.
+  Installed via `python -m pip install torch transformers Pillow numpy` (CPU).
+- **OpenCV** (`opencv-python-headless`, Apache-2.0) — optional `--layers`
+  inpainting for parallax masks. Installed via `python -m pip`.
+- **Gradient depth fallback** — no third-party asset, pure Python; produces a
+  labeled horizon-based depth map (`--depth gradient`), never passed off as a
+  learned map.
+- **Illustrations** (`assets-src/illustrations/scene-XX.png`) are user-generated
+  from `docs/ILLUSTRATION_PROMPTS.md`; the generating tool/model, its license,
+  prompt and date must be logged here per image before shipping (CC0/CC-BY or a
+  license recorded in this file). None are shipped yet.
 
 ## Channels that failed and were NOT silently substituted
 

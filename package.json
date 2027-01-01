@@ -4,13 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "pretest": "node scripts/prepare-test-fixtures.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
+    "test:network": "node scripts/test-network.mjs",
+    "film": "node scripts/film.mjs",
     "remotion:studio": "remotion studio",
     "remotion:render:test": "remotion render DeterminismTest out/determinism-test.mp4",
     "verify:determinism": "node scripts/verify-determinism.mjs",
+    "qa": "node scripts/qa.mjs",
     "make": "node scripts/make.mjs",
     "doctor": "node scripts/doctor.mjs"
   },
