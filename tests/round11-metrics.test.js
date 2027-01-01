@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const PY = `
@@ -18,10 +20,15 @@ f=d.rank_limit_factors([s['sobelP95']])
 print(json.dumps({'stats':s,'factors':f}))
 `;
 function fixture(kind) {
-  const p = `C:/Users/chhea/AppData/Local/Temp/opencode/r11-${kind}.png`;
-  const r = spawnSync('python', ['-c', PY, p, kind], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  return JSON.parse(r.stdout.trim());
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r11-'));
+  try {
+    const p = path.join(dir, `${kind}.png`);
+    const r = spawnSync('python', ['-c', PY, p, kind], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim());
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 test('soft ramp: low sobelP95 and sharpFraction', () => {
