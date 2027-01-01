@@ -174,6 +174,13 @@ export async function main(argv = process.argv.slice(2)) {
   }
   console.log('-'.repeat(96));
   if (gates.probeCache) console.log(gates.probeCache);
+  const promptText = fs.existsSync(path.resolve(ROOT, cfg.intake.promptFile))
+    ? fs.readFileSync(path.resolve(ROOT, cfg.intake.promptFile), 'utf8') : '';
+  const records = buildImageRecords({ story, promptsDoc: promptText, root: ROOT });
+  const groups = groupDuplicates(records);
+  if (groups.length) {
+    console.log(`\n${requeuePlan(groups)}\n`);
+  }
   const blocker = gates.find((g) => g.status === 'BLOCK');
   if (blocker) {
     console.error(`\nFILM DOCTOR: BLOCKED at "${blocker.name}". Fix:\n${blocker.fix}`);
