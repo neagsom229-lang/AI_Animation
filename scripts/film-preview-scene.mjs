@@ -62,6 +62,9 @@ export async function main(argv = process.argv.slice(2)) {
   const startedAt = Date.now();
   const cfg = loadConfig(ROOT);
   const story = JSON.parse(fs.readFileSync(path.resolve(ROOT, cfg.story), 'utf8'));
+  if (!Number.isInteger(args.scene) || args.scene < 1 || args.scene > (story.scenes || []).length) {
+    throw new Error(`Scene ${args.scene} not in timeline (1-${(story.scenes || []).length})`);
+  }
   const storyName = path.basename(cfg.story, '.json');
   const voicePath = path.resolve(ROOT, `public/voice-${storyName}.json`);
   if (!fs.existsSync(voicePath)) throw new Error(`voice missing: ${voicePath}. Run film voice first.`);

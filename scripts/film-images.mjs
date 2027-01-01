@@ -144,6 +144,7 @@ export function checkImages({ root = ROOT, cfg, story, scene = null, probe = nul
     records.push({
       scene: n, file: f, width: q.width, height: q.height,
       sha256: h.sha256, phash: h.phash,
+      exactHash: h.sha256,
       deviation: aspectDeviation(q.width, q.height),
     });
   }
