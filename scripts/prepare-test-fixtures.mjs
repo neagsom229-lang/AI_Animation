@@ -25,9 +25,9 @@ const width = 1024;
 const height = 559;
 const manifestScenes = [];
 const duplicateColors = new Map([
-  [1, 201], [2, 201],
   [9, 209], [10, 209],
-  [17, 217], [18, 217],
+  [11, 211], [12, 211], [13, 211], [14, 211],
+  [15, 213], [16, 213], [17, 213],
 ]);
 
 for (let scene = 1; scene <= story.scenes.length; scene += 1) {
@@ -55,7 +55,10 @@ for (let scene = 1; scene <= story.scenes.length; scene += 1) {
     sourceAspect: width / height,
     aspectCropAxis: 'horizontal',
     aspectCropPercent: 2.95,
-    upscaled: false,
+    upscaled: width < 1920,
+    reviewed: false,
+    matchesNarration: false,
+    watermarkCheck: false,
     qualityWarnings: ['source crops horizontally by 2.95%', 'WARNING: source is below 1920px wide'],
   });
 }
@@ -63,9 +66,9 @@ for (let scene = 1; scene <= story.scenes.length; scene += 1) {
 writeJson('assets-src/illustrations/manifest.json', {
   scenes: manifestScenes,
   duplicates: [
-    { scenes: [1, 2] },
     { scenes: [9, 10] },
-    { scenes: [17, 18] },
+    { scenes: [11, 12, 13, 14] },
+    { scenes: [15, 16, 17] },
   ],
 });
 
@@ -74,7 +77,9 @@ const voiceScenes = story.scenes.map((scene, index) => ({
   name: scene.narration?.en?.slice(0, 80) || `Scene ${index + 1}`,
   lines: [{
     file: `fixtures/tiny-silence.mp3`,
-    dur: 6.4,
+    dur: [1, 7, 13, 18].includes(index + 1)
+      ? 205 / 30
+      : ([2, 3, 4, 5, 6, 8, 9, 10, 15].includes(index + 1) ? 188 / 30 : 189 / 30),
     text: scene.narration?.km || '',
     subtitle: scene.narration?.en || '',
     env: [0, 0.5, 1, 0.5, 0],
@@ -111,6 +116,20 @@ writeJson('out/review/parallax-metrics.json', {
 
 const draftDir = path.join(ROOT, 'out/drafts/2026-11-18T03-58-14-790Z');
 fs.mkdirSync(draftDir, { recursive: true });
+writeJson('out/drafts/2026-11-18T03-58-14-790Z/report.json', {
+  timing: story.scenes.map((scene, index) => {
+    const sceneNo = index + 1;
+    const msPerFrame = sceneNo === 13 ? 572
+      : sceneNo === 11 ? 61.9
+      : sceneNo === 12 ? 57.4
+      : sceneNo === 14 ? 69.2
+      : sceneNo === 1 ? 1369.2
+      : sceneNo === 7 ? 439.8
+      : sceneNo === 18 ? 486.4
+      : 65;
+    return { scene: sceneNo, msPerFrame };
+  }),
+});
 
 const ffmpeg = bundledBinary('ffmpeg');
 if (ffmpeg) {
